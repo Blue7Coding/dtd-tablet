@@ -1,0 +1,311 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>Lane Tablet</title>
+<style>
+  :root{
+    --ink:#0d1b2a; --paper:#f4f1ea; --felt:#0b3d2e; --felt2:#0f5138;
+    --gold:#e8b04b; --gold2:#f5cd6f; --red:#c0392b; --green:#1f9d55; --chalk:#f7f4ec;
+    --line:rgba(232,176,75,.28);
+  }
+  *{box-sizing:border-box;margin:0;padding:0}
+  html,body{height:100%;overflow:hidden}
+  body{
+    font-family:"Georgia","Times New Roman",serif; color:var(--chalk);
+    background:radial-gradient(circle at 50% 0%, var(--felt2), var(--felt) 55%, #062219 100%);
+    height:100%; -webkit-user-select:none; user-select:none;
+  }
+  .screen{ position:absolute; inset:0; display:none; flex-direction:column; align-items:center; justify-content:center; padding:6vh 6vw; text-align:center; }
+  .screen.active{ display:flex; animation:fade .4s ease; }
+  @keyframes fade{ from{opacity:0} to{opacity:1} }
+
+  .laneBadge{ position:fixed; top:26px; left:26px; font-family:"Courier New",monospace; font-size:13px; letter-spacing:.25em; color:var(--gold2); opacity:.8; z-index:5; }
+  .clock{ position:fixed; top:26px; right:26px; font-family:"Courier New",monospace; font-size:15px; letter-spacing:.15em; color:var(--gold2); z-index:5; }
+
+  .kicker{ font-family:"Courier New",monospace; letter-spacing:.5em; text-transform:uppercase; font-size:13px; color:var(--gold2); opacity:.85; margin-bottom:14px; }
+  h1{ font-size:clamp(40px,8vw,80px); font-weight:900; letter-spacing:-.02em; line-height:.98; margin-bottom:16px; text-shadow:0 2px 0 rgba(0,0,0,.3); }
+  .big{ font-size:clamp(120px,26vw,300px); font-weight:900; color:var(--gold); line-height:.9; text-shadow:0 6px 0 rgba(0,0,0,.25); }
+  p.lead{ font-style:italic; font-size:clamp(18px,3vw,26px); color:#cbb68f; max-width:22ch; }
+
+  .btn{ font-family:"Courier New",monospace; letter-spacing:.2em; text-transform:uppercase; font-size:16px; font-weight:700;
+    border:none; border-radius:14px; padding:20px 46px; cursor:pointer; transition:transform .15s, box-shadow .15s;
+    background:linear-gradient(180deg,var(--gold2),var(--gold)); color:var(--ink); box-shadow:0 8px 0 #a9782b; }
+  .btn:active{ transform:translateY(4px); box-shadow:0 4px 0 #a9782b; }
+  .btn.ghost{ background:transparent; color:var(--chalk); border:1px solid var(--line); box-shadow:none; }
+
+  /* --- sign-in --- */
+  .field{ margin:22px 0 8px; }
+  .field input{ font-family:"Courier New",monospace; font-size:22px; text-align:center; padding:16px 20px; width:min(420px,80vw);
+    border:1px solid var(--line); border-radius:12px; background:rgba(0,0,0,.25); color:var(--chalk); }
+  .field input:focus{ outline:none; border-color:var(--gold); }
+
+  /* --- warnings --- */
+  .warnbox{ background:rgba(0,0,0,.28); border:1px solid var(--line); border-radius:18px; padding:34px 34px 30px; max-width:620px; text-align:left; }
+  .warnbox h1{ text-align:center; }
+  .warnbox ul{ list-style:none; margin:18px 0 26px; }
+  .warnbox li{ font-family:"Courier New",monospace; font-size:15px; line-height:1.55; padding:12px 0 12px 34px; position:relative; border-bottom:1px dashed rgba(232,176,75,.18); color:#dfeee5; }
+  .warnbox li:before{ content:"⚠"; position:absolute; left:0; top:11px; color:var(--gold); }
+  .check{ display:flex; align-items:center; gap:14px; justify-content:center; font-family:"Courier New",monospace; font-size:14px; margin:6px 0 24px; cursor:pointer; }
+  .check input{ width:26px; height:26px; accent-color:var(--gold); }
+
+  /* --- live --- */
+  .liveWrap{ display:flex; flex-direction:column; align-items:center; }
+  .liveWrap .label{ font-family:"Courier New",monospace; letter-spacing:.4em; text-transform:uppercase; font-size:14px; color:var(--gold2); opacity:.8; }
+  .liveWrap .party{ font-style:italic; font-size:clamp(20px,3vw,30px); margin-top:14px; color:var(--chalk); }
+  .liveClock{ margin-top:26px; font-family:"Courier New",monospace; font-size:clamp(30px,6vw,58px); color:var(--chalk); letter-spacing:.06em; }
+  .liveClock.low{ color:var(--red); animation:pulse 1s infinite; }
+  @keyframes pulse{ 50%{opacity:.4} }
+
+  /* --- lockout notice --- */
+  .noticeScreen{ background:radial-gradient(circle at 50% 30%, #7a1f18, #4a120d 70%, #300b07 100%); }
+  .noticeScreen .kicker{ color:#f3c6b6; }
+  .noticeScreen .ring{ width:min(60vh,60vw); height:min(60vh,60vw); border:6px solid rgba(255,255,255,.15); border-radius:50%; display:flex; align-items:center; justify-content:center; flex-direction:column; margin-top:10px; }
+  .noticeScreen .big{ color:#fff; text-shadow:0 6px 0 rgba(0,0,0,.3); }
+  .noticeScreen p.lead{ color:#f6d9cf; }
+
+  /* --- menu slideshow --- */
+  .menuScreen{ padding:0; }
+  .slide{ position:absolute; inset:0; display:flex; flex-direction:column; align-items:center; justify-content:center; padding:8vh 8vw; opacity:0; transition:opacity 1s ease; }
+  .slide.show{ opacity:1; }
+  .slide .cat{ font-family:"Courier New",monospace; letter-spacing:.4em; text-transform:uppercase; font-size:15px; color:var(--gold2); margin-bottom:20px; }
+  .slide h2{ font-size:clamp(36px,6vw,62px); margin-bottom:30px; color:var(--chalk); }
+  .menuItem{ display:flex; justify-content:space-between; align-items:baseline; width:min(680px,84vw); border-bottom:1px dashed rgba(232,176,75,.3); padding:16px 0; }
+  .menuItem .n{ font-size:clamp(20px,3vw,28px); }
+  .menuItem .d{ font-style:italic; font-size:14px; color:#a9c4b5; margin-left:14px; }
+  .menuItem .pr{ font-family:"Courier New",monospace; font-size:clamp(20px,3vw,26px); color:var(--gold); white-space:nowrap; margin-left:20px; }
+  .menuFooter{ position:fixed; bottom:26px; left:0; right:0; text-align:center; font-family:"Courier New",monospace; font-size:13px; letter-spacing:.2em; color:var(--gold2); opacity:.8; }
+  .dots{ position:fixed; bottom:64px; left:0; right:0; display:flex; gap:9px; justify-content:center; }
+  .dots span{ width:9px; height:9px; border-radius:50%; background:rgba(255,255,255,.25); transition:background .3s; }
+  .dots span.on{ background:var(--gold); }
+</style>
+</head>
+<body>
+  <div class="laneBadge" id="laneBadge">LANE —</div>
+  <div class="clock" id="wallClock"></div>
+
+  <!-- 1. SIGN IN -->
+  <section class="screen" id="s-signin">
+    <div class="kicker">Welcome to the throw line</div>
+    <h1>Sign in to play</h1>
+    <p class="lead">Pop in your name (or party name) to get started.</p>
+    <div class="field"><input id="partyInput" placeholder="Your name / party" autocomplete="off"></div>
+    <button class="btn" id="toWarnings" style="margin-top:22px">Continue →</button>
+  </section>
+
+  <!-- 2. WARNINGS -->
+  <section class="screen" id="s-warnings">
+    <div class="warnbox">
+      <h1 style="font-size:clamp(30px,5vw,46px)">Before you throw</h1>
+      <ul>
+        <li>Steel-tip &amp; soft-tip darts stay in the lane. Never throw toward people.</li>
+        <li>Stand behind the throw line. Wait until the lane is clear to retrieve darts.</li>
+        <li>You are responsible for damage from misuse. Please drink responsibly.</li>
+        <li>Management may end a session for unsafe behavior without refund.</li>
+      </ul>
+      <label class="check"><input type="checkbox" id="agree"> I have read and accept the rules above</label>
+      <div style="text-align:center"><button class="btn" id="startPlay" disabled style="opacity:.5">Start playing 🎯</button></div>
+    </div>
+  </section>
+
+  <!-- 3. LIVE / PLAYING -->
+  <section class="screen" id="s-live">
+    <div class="liveWrap">
+      <div class="label">You're on</div>
+      <div class="big" id="liveLaneNum">1</div>
+      <div class="party" id="liveParty"></div>
+      <div class="liveClock" id="liveClock">--:--</div>
+      <button class="btn" id="scoreBtn" style="margin-top:26px;display:none">🎯 Open Scoreboard</button>
+    </div>
+  </section>
+
+  <!-- 4. LOCKOUT NOTICE (first 5 min) -->
+  <section class="screen noticeScreen" id="s-notice">
+    <div class="kicker">Time's up on this lane</div>
+    <div class="ring">
+      <p class="lead" style="margin-bottom:8px">Head to the</p>
+      <div class="big" style="font-size:clamp(40px,9vw,90px)">FRONT DESK</div>
+      <p class="lead" style="margin-top:8px">to buy more time</p>
+    </div>
+  </section>
+
+  <!-- 5. FOOD MENU SLIDESHOW (after 5 min) -->
+  <section class="screen menuScreen" id="s-menu">
+    <!-- slides injected by JS -->
+    <div class="dots" id="menuDots"></div>
+    <div class="menuFooter">🍟 Hungry? Ask any staff member or head to the front desk to order.</div>
+  </section>
+
+<script src="firebase-config.js"></script>
+<script src="firebase-loader.js"></script>
+<script src="sync.js"></script>
+<script>
+(function(){
+  const laneId = new URLSearchParams(location.search).get("lane") || "1";
+
+  // ---- GRANBOARD SCOREBOARD ----------------------------------------------
+  // GranBoard scoring runs in its OWN app — it can't be embedded inside another
+  // web page (see notes). The most reliable setup is: GranBoard app open on the
+  // tablet's home screen, this kiosk as a second surface. If you DO have a URL
+  // that launches scoring (e.g. a GranBoard web link or an Android app deep
+  // link like "granboard://"), put it here and a button appears on the live
+  // screen. Leave it "" to hide the button entirely.
+  const SCOREBOARD_URL = "";           // e.g. "https://web.granboard.com" or "granboard://"
+  const SCOREBOARD_NEW_TAB = true;     // true = open in new tab; false = same tab
+
+  const badge = document.getElementById("laneBadge");
+  badge.textContent = "LANE " + laneId;
+
+  const screens = {
+    signin:  document.getElementById("s-signin"),
+    warnings:document.getElementById("s-warnings"),
+    live:    document.getElementById("s-live"),
+    notice:  document.getElementById("s-notice"),
+    menu:    document.getElementById("s-menu"),
+  };
+  function show(name){ Object.values(screens).forEach(s=>s.classList.remove("active")); screens[name].classList.add("active"); }
+
+  // wall clock
+  const wall = document.getElementById("wallClock");
+  setInterval(()=>{ const d=new Date(); wall.textContent = d.toLocaleTimeString([], {hour:"2-digit",minute:"2-digit"}); }, 1000);
+  wall.textContent = new Date().toLocaleTimeString([], {hour:"2-digit",minute:"2-digit"});
+
+  // ---- sign-in flow (local to this tablet) ----
+  let signedIn = false;   // did guest complete sign-in for the CURRENT unlocked session?
+  let localParty = "";
+
+  document.getElementById("toWarnings").onclick = function(){
+    localParty = document.getElementById("partyInput").value.trim();
+    show("warnings");
+  };
+  const agree = document.getElementById("agree");
+  const startBtn = document.getElementById("startPlay");
+  agree.onchange = function(){ startBtn.disabled = !agree.checked; startBtn.style.opacity = agree.checked ? "1":".5"; };
+
+  // scoreboard button
+  const scoreBtn = document.getElementById("scoreBtn");
+  if (SCOREBOARD_URL) {
+    scoreBtn.style.display = "inline-block";
+    scoreBtn.onclick = function(){
+      if (SCOREBOARD_NEW_TAB) window.open(SCOREBOARD_URL, "_blank");
+      else location.href = SCOREBOARD_URL;
+    };
+  }
+  startBtn.onclick = function(){
+    signedIn = true;
+    // record the party name on the shared lane so the front desk sees who's playing
+    const lane = Sync.getLane(laneId);
+    if (lane && localParty) { lane.party = localParty; Sync.setLane(laneId, lane); }
+    render(Sync.getLane(laneId));
+  };
+
+  // ---- FOOD MENU DATA (edit freely) ----
+  const MENU = [
+    { cat:"Shareables", items:[
+      {n:"Loaded Bullseye Fries", d:"cheddar, bacon, scallion", pr:"$9"},
+      {n:"Soft Pretzel Darts", d:"beer cheese dip", pr:"$8"},
+      {n:"Wings — 8pc", d:"buffalo / BBQ / dry rub", pr:"$12"},
+      {n:"Nachos Grande", d:"queso, jalapeño, pico", pr:"$11"},
+    ]},
+    { cat:"Handhelds", items:[
+      {n:"Lounge Smash Burger", d:"double patty, house sauce", pr:"$14"},
+      {n:"Crispy Chicken Sando", d:"pickles, slaw", pr:"$13"},
+      {n:"Buffalo Cauliflower Wrap", d:"veggie", pr:"$11"},
+    ]},
+    { cat:"Drinks & Pours", items:[
+      {n:"Draft Beer", d:"rotating local taps", pr:"$7"},
+      {n:"House Cocktails", d:"ask your server", pr:"$11"},
+      {n:"Bottomless Soda", d:"free refills", pr:"$3"},
+      {n:"Bullseye Milkshake", d:"spiked +$4", pr:"$8"},
+    ]},
+  ];
+  // build slides once
+  const menuScreen = document.getElementById("s-menu");
+  const dotsWrap = document.getElementById("menuDots");
+  const slides = MENU.map((page, i)=>{
+    const slide = document.createElement("div");
+    slide.className = "slide";
+    let html = '<div class="cat">'+page.cat+'</div><h2>'+page.cat+'</h2>';
+    page.items.forEach(it=>{
+      html += '<div class="menuItem"><div><span class="n">'+it.n+'</span><span class="d">'+it.d+'</span></div><div class="pr">'+it.pr+'</div></div>';
+    });
+    slide.innerHTML = html;
+    menuScreen.insertBefore(slide, dotsWrap);
+    const dot = document.createElement("span"); if(i===0) dot.className="on"; dotsWrap.appendChild(dot);
+    return slide;
+  });
+  let slideIdx = 0, slideTimer = null;
+  function startSlideshow(){
+    if (slideTimer) return;
+    slides.forEach((s,i)=>s.classList.toggle("show", i===0));
+    dotsWrap.querySelectorAll("span").forEach((d,i)=>d.classList.toggle("on", i===0));
+    slideIdx = 0;
+    slideTimer = setInterval(()=>{
+      slides[slideIdx].classList.remove("show");
+      dotsWrap.children[slideIdx].classList.remove("on");
+      slideIdx = (slideIdx+1) % slides.length;
+      slides[slideIdx].classList.add("show");
+      dotsWrap.children[slideIdx].classList.add("on");
+    }, 6000);
+  }
+  function stopSlideshow(){ if(slideTimer){ clearInterval(slideTimer); slideTimer=null; } }
+
+  // ---- countdown for live screen ----
+  const liveClock = document.getElementById("liveClock");
+  function fmt(ms){
+    if (ms<0) ms=0;
+    const t=Math.floor(ms/1000), m=Math.floor(t/60), s=t%60;
+    return String(m).padStart(2,"0")+":"+String(s).padStart(2,"0");
+  }
+
+  // ---- MAIN RENDER: react to shared lane state ----
+  let lastStatus = null;
+  function render(lane){
+    if(!lane) return;
+    document.getElementById("liveLaneNum").textContent = lane.id;
+
+    if (lane.status === "unlocked"){
+      stopSlideshow();
+      // new session? require sign-in again
+      if (lastStatus !== "unlocked"){ signedIn = false; document.getElementById("agree").checked=false; startBtn.disabled=true; startBtn.style.opacity=".5"; document.getElementById("partyInput").value=""; }
+      if (!signedIn){ show( screens.warnings.classList.contains("active") ? "warnings" : (screens.signin.classList.contains("active")?"signin":"signin") ); if(!screens.warnings.classList.contains("active")) show("signin"); }
+      else {
+        show("live");
+        document.getElementById("liveParty").textContent = lane.party ? "🎯 "+lane.party : "";
+      }
+    } else {
+      // LOCKED — decide notice vs menu based on how long ago it locked
+      signedIn = false;
+      const since = Date.now() - (lane.lockedAt || Date.now());
+      const NOTICE_MS = 5*60*1000;
+      if (since < NOTICE_MS && lane.phase !== "menu"){ stopSlideshow(); show("notice"); }
+      else { show("menu"); startSlideshow(); }
+    }
+    lastStatus = lane.status;
+  }
+
+  // live countdown tick (separate so the clock updates every second)
+  setInterval(()=>{
+    const lane = Sync.getLane(laneId);
+    if(!lane) return;
+    if(lane.status==="unlocked" && signedIn && lane.endsAt){
+      const left = lane.endsAt - Date.now();
+      liveClock.textContent = fmt(left);
+      liveClock.classList.toggle("low", left < 2*60*1000);
+    }
+    // auto-advance locked lane from notice → menu after 5 min, even with no new event
+    if(lane.status==="locked"){
+      const since = Date.now() - (lane.lockedAt||Date.now());
+      if(since >= 5*60*1000 && screens.notice.classList.contains("active")){ show("menu"); startSlideshow(); }
+    }
+  }, 1000);
+
+  Sync.ready(function(){
+    render(Sync.getLane(laneId));
+    Sync.onLanes(function(){ render(Sync.getLane(laneId)); });
+  });
+})();
+</script>
+</body>
+</html>

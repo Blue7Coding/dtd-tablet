@@ -1,0 +1,240 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Front Desk Console</title>
+<style>
+  :root{
+    --ink:#0d1b2a; --paper:#f4f1ea; --felt:#0b3d2e; --felt2:#0f5138;
+    --gold:#e8b04b; --gold2:#f5cd6f; --red:#c0392b; --green:#1f9d55; --chalk:#f7f4ec;
+    --line:rgba(232,176,75,.28); --card:#123f30;
+  }
+  *{box-sizing:border-box;margin:0;padding:0}
+  body{
+    font-family:"Georgia","Times New Roman",serif; color:var(--chalk);
+    background:radial-gradient(circle at 50% -10%, var(--felt2), var(--felt) 60%, #062219 100%);
+    min-height:100vh; padding:26px 26px 90px;
+  }
+  header{ display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:16px; margin-bottom:26px; border-bottom:1px solid var(--line); padding-bottom:20px; }
+  .brand{ display:flex; align-items:baseline; gap:14px; }
+  .brand h1{ font-size:30px; font-weight:900; letter-spacing:-.01em; }
+  .brand .amp{ color:var(--gold); font-style:italic; }
+  .brand .tag{ font-family:"Courier New",monospace; font-size:12px; letter-spacing:.3em; text-transform:uppercase; color:var(--gold2); opacity:.75; }
+  .headright{ display:flex; align-items:center; gap:14px; }
+  .mode{ font-family:"Courier New",monospace; font-size:11px; letter-spacing:.12em; color:#8fb9a3; }
+  .mode b{ color:var(--gold2); }
+  .addBtn{ font-family:"Courier New",monospace; font-size:12px; letter-spacing:.15em; text-transform:uppercase; border:1px solid var(--line); background:rgba(0,0,0,.2); color:var(--chalk); padding:12px 18px; border-radius:10px; cursor:pointer; transition:all .2s; }
+  .addBtn:hover{ background:var(--gold); color:var(--ink); border-color:var(--gold); }
+
+  .grid{ display:grid; grid-template-columns:repeat(auto-fill,minmax(300px,1fr)); gap:20px; }
+
+  .lane{ background:linear-gradient(160deg,var(--card),#0c2d22); border:1px solid var(--line); border-radius:16px; padding:22px 22px 20px; position:relative; overflow:hidden; box-shadow:0 10px 26px rgba(0,0,0,.32); }
+  .lane .top{ display:flex; align-items:center; justify-content:space-between; margin-bottom:6px; }
+  .lane .lnum{ font-size:30px; font-weight:900; }
+  .lane .lnum small{ font-family:"Courier New",monospace; font-size:11px; letter-spacing:.2em; color:var(--gold2); display:block; font-weight:400; margin-bottom:2px; }
+  .pill{ font-family:"Courier New",monospace; font-size:11px; letter-spacing:.14em; text-transform:uppercase; padding:6px 12px; border-radius:20px; font-weight:700; }
+  .pill.open{ background:rgba(31,157,85,.2); color:#7ee6a8; border:1px solid rgba(31,157,85,.5); }
+  .pill.locked{ background:rgba(192,57,43,.2); color:#f0a79d; border:1px solid rgba(192,57,43,.5); }
+
+  .party{ font-style:italic; font-size:15px; color:#cbb68f; min-height:22px; margin:4px 0 10px; }
+  .timer{ font-family:"Courier New",monospace; font-size:44px; letter-spacing:.04em; margin:6px 0 4px; }
+  .timer.low{ color:var(--red); }
+  .timer.off{ color:#5f7d6e; }
+  .subline{ font-family:"Courier New",monospace; font-size:12px; color:#9fc0b0; margin-bottom:16px; min-height:16px; }
+
+  .row{ display:flex; gap:8px; flex-wrap:wrap; }
+  .b{ flex:1; min-width:0; font-family:"Courier New",monospace; font-size:13px; letter-spacing:.06em; border:none; border-radius:10px; padding:13px 8px; cursor:pointer; transition:transform .12s, filter .2s; font-weight:700; }
+  .b:active{ transform:translateY(2px); }
+  .b.gold{ background:linear-gradient(180deg,var(--gold2),var(--gold)); color:var(--ink); }
+  .b.green{ background:linear-gradient(180deg,#2fbd6b,var(--green)); color:#04220f; }
+  .b.red{ background:rgba(192,57,43,.18); color:#f0a79d; border:1px solid rgba(192,57,43,.5); }
+  .b.ghost{ background:rgba(0,0,0,.22); color:var(--chalk); border:1px solid var(--line); }
+  .b:hover{ filter:brightness(1.08); }
+
+  .addtime{ display:flex; gap:6px; margin-top:8px; }
+  .addtime button{ flex:1; font-family:"Courier New",monospace; font-size:12px; padding:9px 4px; border-radius:9px; border:1px solid var(--line); background:rgba(0,0,0,.22); color:var(--chalk); cursor:pointer; }
+  .addtime button:hover{ background:var(--gold); color:var(--ink); border-color:var(--gold); }
+
+  .remove{ position:absolute; top:14px; right:14px; opacity:0; background:none; border:none; color:#f0a79d; font-size:16px; cursor:pointer; transition:opacity .2s; }
+  .lane:hover .remove{ opacity:.6; }
+  .remove:hover{ opacity:1 !important; }
+
+  /* modal for setting unlock duration */
+  .modal{ position:fixed; inset:0; background:rgba(6,20,15,.8); display:none; align-items:center; justify-content:center; z-index:20; }
+  .modal.on{ display:flex; }
+  .modalCard{ background:linear-gradient(160deg,var(--card),#0c2d22); border:1px solid var(--gold); border-radius:18px; padding:30px; width:min(420px,90vw); text-align:center; }
+  .modalCard h3{ font-size:22px; margin-bottom:6px; }
+  .modalCard p{ font-family:"Courier New",monospace; font-size:12px; color:#9fc0b0; margin-bottom:20px; }
+  .presets{ display:grid; grid-template-columns:repeat(3,1fr); gap:10px; margin-bottom:16px; }
+  .presets button{ font-family:"Courier New",monospace; font-size:16px; padding:16px 0; border-radius:12px; border:1px solid var(--line); background:rgba(0,0,0,.25); color:var(--chalk); cursor:pointer; transition:all .15s; }
+  .presets button:hover{ background:var(--gold); color:var(--ink); border-color:var(--gold); transform:translateY(-2px); }
+  .customRow{ display:flex; gap:8px; align-items:center; justify-content:center; margin-bottom:18px; }
+  .customRow input{ width:90px; font-family:"Courier New",monospace; font-size:18px; text-align:center; padding:12px; border-radius:10px; border:1px solid var(--line); background:rgba(0,0,0,.25); color:var(--chalk); }
+  .customRow input:focus{ outline:none; border-color:var(--gold); }
+  .modalClose{ font-family:"Courier New",monospace; font-size:12px; letter-spacing:.15em; color:#9fc0b0; background:none; border:none; cursor:pointer; text-transform:uppercase; }
+</style>
+</head>
+<body>
+  <header>
+    <div class="brand">
+      <h1>DARTS <span class="amp">&amp;</span> DINE</h1>
+      <span class="tag">Front Desk Console</span>
+    </div>
+    <div class="headright">
+      <span class="mode">SYNC: <b id="modeLabel">…</b></span>
+      <button class="addBtn" id="addLane">+ Add lane</button>
+    </div>
+  </header>
+
+  <div class="grid" id="grid"></div>
+
+  <!-- unlock duration modal -->
+  <div class="modal" id="modal">
+    <div class="modalCard">
+      <h3 id="modalTitle">Unlock Lane</h3>
+      <p>Choose how long this session runs</p>
+      <div class="presets">
+        <button data-min="15">15 min</button>
+        <button data-min="30">30 min</button>
+        <button data-min="45">45 min</button>
+        <button data-min="60">1 hour</button>
+        <button data-min="90">1.5 hr</button>
+        <button data-min="120">2 hours</button>
+      </div>
+      <div class="customRow">
+        <input type="number" id="customMin" placeholder="min" min="1">
+        <button class="b gold" id="customGo" style="flex:0 0 auto;padding:12px 22px">Set</button>
+      </div>
+      <button class="modalClose" id="modalClose">Cancel</button>
+    </div>
+  </div>
+
+<script src="firebase-config.js"></script>
+<script src="firebase-loader.js"></script>
+<script src="sync.js"></script>
+<script>
+(function(){
+  const grid = document.getElementById("grid");
+  const modal = document.getElementById("modal");
+  let modalLaneId = null;
+
+  function fmt(ms){
+    if(ms<0) ms=0;
+    const t=Math.floor(ms/1000), m=Math.floor(t/60), s=t%60;
+    return String(m).padStart(2,"0")+":"+String(s).padStart(2,"0");
+  }
+
+  // ---- actions ----
+  function openUnlockModal(id){ modalLaneId=id; document.getElementById("modalTitle").textContent="Unlock Lane "+id; modal.classList.add("on"); document.getElementById("customMin").value=""; }
+  function closeModal(){ modal.classList.remove("on"); modalLaneId=null; }
+
+  function unlockFor(id, minutes){
+    const lane = Sync.getLane(id); if(!lane) return;
+    lane.status="unlocked"; lane.phase="notice";
+    lane.endsAt = Date.now() + minutes*60*1000;
+    lane.lockedAt = null;
+    Sync.setLane(id, lane);
+  }
+  function addTime(id, minutes){
+    const lane = Sync.getLane(id); if(!lane) return;
+    if(lane.status!=="unlocked"){ unlockFor(id, minutes); return; }
+    const base = (lane.endsAt && lane.endsAt>Date.now()) ? lane.endsAt : Date.now();
+    lane.endsAt = base + minutes*60*1000;
+    Sync.setLane(id, lane);
+  }
+  function lockLane(id){
+    const lane = Sync.getLane(id); if(!lane) return;
+    lane.status="locked"; lane.phase="notice";
+    lane.lockedAt = Date.now(); lane.endsAt=null; lane.party="";
+    Sync.setLane(id, lane);
+  }
+
+  // modal preset buttons
+  document.querySelectorAll(".presets button").forEach(b=>{
+    b.onclick=()=>{ if(modalLaneId!=null){ unlockFor(modalLaneId, +b.dataset.min); closeModal(); } };
+  });
+  document.getElementById("customGo").onclick=()=>{
+    const v=parseInt(document.getElementById("customMin").value,10);
+    if(modalLaneId!=null && v>0){ unlockFor(modalLaneId, v); closeModal(); }
+  };
+  document.getElementById("modalClose").onclick=closeModal;
+  modal.onclick=(e)=>{ if(e.target===modal) closeModal(); };
+
+  // add / remove lanes
+  document.getElementById("addLane").onclick=()=>{
+    const id = Sync.nextLaneId();
+    Sync.setLane(id, Sync.defaultLane(id));
+  };
+
+  // ---- render ----
+  function build(lanes){
+    grid.innerHTML="";
+    Object.keys(lanes).map(Number).sort((a,b)=>a-b).forEach(id=>{
+      const lane = lanes[id];
+      const open = lane.status==="unlocked";
+      const el = document.createElement("div");
+      el.className="lane";
+      el.dataset.id=id;
+
+      let subline="";
+      if(!open){
+        const since = Date.now() - (lane.lockedAt||Date.now());
+        subline = since < 5*60*1000 ? "Showing: “Go to front desk”" : "Showing: food menu";
+      }
+
+      el.innerHTML = `
+        <button class="remove" title="Remove lane">✕</button>
+        <div class="top">
+          <div class="lnum"><small>LANE</small>${lane.id}</div>
+          <span class="pill ${open?'open':'locked'}">${open?'● Live':'Locked'}</span>
+        </div>
+        <div class="party">${open && lane.party ? '🎯 '+lane.party : (open?'—':'&nbsp;')}</div>
+        <div class="timer ${open?'':'off'}" data-timer>${open?'--:--':'—'}</div>
+        <div class="subline">${subline}</div>
+        <div class="row">
+          ${open
+            ? `<button class="b red" data-act="lock">Lock now</button>`
+            : `<button class="b green" data-act="unlock">Unlock ▸</button>`}
+        </div>
+        <div class="addtime">
+          <button data-add="15">+15</button>
+          <button data-add="30">+30</button>
+          <button data-add="60">+60</button>
+        </div>
+      `;
+      el.querySelector(".remove").onclick=()=>{ if(confirm("Remove Lane "+id+"?")) Sync.removeLane(id); };
+      const actBtn = el.querySelector("[data-act]");
+      actBtn.onclick=()=>{ actBtn.dataset.act==="unlock" ? openUnlockModal(id) : lockLane(id); };
+      el.querySelectorAll("[data-add]").forEach(b=> b.onclick=()=>addTime(id, +b.dataset.add));
+      grid.appendChild(el);
+    });
+  }
+
+  // per-second timer refresh without full rebuild
+  setInterval(()=>{
+    const lanes = Sync.getLanes();
+    document.querySelectorAll(".lane").forEach(el=>{
+      const lane = lanes[el.dataset.id]; if(!lane) return;
+      const t = el.querySelector("[data-timer]");
+      if(lane.status==="unlocked" && lane.endsAt){
+        const left = lane.endsAt - Date.now();
+        t.textContent = fmt(left);
+        t.classList.toggle("low", left < 2*60*1000);
+        t.classList.remove("off");
+        if(left<=0){ // auto-lock when a session runs out
+          lockLane(+el.dataset.id);
+        }
+      }
+    });
+  }, 1000);
+
+  Sync.ready(function(){
+    document.getElementById("modeLabel").textContent = Sync.mode==="firebase" ? "FIREBASE (live)" : "LOCAL DEMO";
+    build(Sync.getLanes());
+    Sync.onLanes(build);
+  });
+})();
+</script>
+</body>
+</html>
